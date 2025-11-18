@@ -30,6 +30,8 @@ void QRGenerator::readQRFromFile()
             displayQRResult("Nie znaleziono kodu QR w obrazie", "Błąd odczytu");
         }
         
+    } catch (const cv::Exception& e) {
+        showError(QString("Błąd OpenCV podczas odczytu pliku: %1").arg(e.what()));
     } catch (const std::exception& e) {
         showError(QString("Błąd podczas odczytu pliku: %1").arg(e.what()));
     }
@@ -46,40 +48,54 @@ void QRGenerator::readQRFromCamera()
             m_readCameraButton->setText("Użyj kamery");
             return;
         }
-        
+
         // Włącz kamerę
         m_camera.open(0); // Domyślna kamera
-        
+
         if (!m_camera.isOpened()) {
             showError("Nie można otworzyć kamery");
             return;
         }
-        
+
         m_readCameraButton->setText("Zatrzymaj kamerę");
-        
+
         // Uruchom timer do cyklicznego odczytu z kamery
+        // Połączenie sygnału jest w konstruktorze
         m_cameraTimer->start(100); // Co 100ms
-        
-        // Funkcja wywoływana przez timer
-        connect(m_cameraTimer, &QTimer::timeout, [this]() {
-            cv::Mat frame;
-            m_camera >> frame;
-            
-            if (!frame.empty()) {
-                QString result = decodeQRFromImage(frame);
-                if (!result.isEmpty()) {
-                    // Znaleziono kod QR - zatrzymaj kamerę
-                    m_cameraTimer->stop();
-                    m_camera.release();
-                    m_readCameraButton->setText("Użyj kamery");
-                    
-                    displayQRResult(result, "Kamera");
-                }
-            }
-        });
-        
+
     } catch (const std::exception& e) {
         showError(QString("Błąd kamery: %1").arg(e.what()));
+    } catch (const cv::Exception& e) {
+        showError(QString("Błąd OpenCV: %1").arg(e.what()));
+    }
+}
+
+void QRGenerator::processCameraFrame()
+{
+    // Ta metoda jest wywoływana przez timer co 100ms
+    if (!m_camera.isOpened()) {
+        return;
+    }
+
+    try {
+        cv::Mat frame;
+        m_camera >> frame;
+
+        if (!frame.empty()) {
+            QString result = decodeQRFromImage(frame);
+            if (!result.isEmpty()) {
+                // Znaleziono kod QR - zatrzymaj kamerę
+                m_cameraTimer->stop();
+                m_camera.release();
+                m_readCameraButton->setText("Użyj kamery");
+
+                displayQRResult(result, "Kamera");
+            }
+        }
+    } catch (const cv::Exception& e) {
+        qWarning() << "Błąd przetwarzania klatki kamery:" << e.what();
+    } catch (const std::exception& e) {
+        qWarning() << "Błąd przetwarzania klatki:" << e.what();
     }
 }
 
@@ -114,6 +130,9 @@ void QRGenerator::readQRFromScreen()
                 displayQRResult("Nie znaleziono kodu QR na ekranie", "Błąd odczytu");
             }
             
+        } catch (const cv::Exception& e) {
+            show(); // Upewnij się, że okno jest widoczne
+            showError(QString("Błąd OpenCV podczas robienia zrzutu ekranu: %1").arg(e.what()));
         } catch (const std::exception& e) {
             show(); // Upewnij się, że okno jest widoczne
             showError(QString("Błąd podczas robienia zrzutu ekranu: %1").arg(e.what()));

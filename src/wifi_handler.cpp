@@ -4,12 +4,13 @@
 
 void QRGenerator::initializeEncryption()
 {
-    // Prosty klucz szyfrowania bazowany na nazwie użytkownika i komputera
+    // Ulepszone generowanie klucza bazowane na unikalnych właściwościach systemu
     QString baseKey = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
     QCryptographicHash hash(QCryptographicHash::Sha256);
     hash.addData(baseKey.toUtf8());
-    hash.addData("QRGenerator_Secret_Key_2023");
-    m_encryptionKey = hash.result().toHex().left(32); // 32 znaki dla AES
+    hash.addData("QRGenerator_Secret_Key_v2_2024");
+    hash.addData(QSysInfo::machineUniqueId());
+    m_encryptionKey = hash.result().toHex(); // Pełny hash SHA-256 (64 znaki hex)
 }
 
 QString QRGenerator::encryptPassword(const QString& password)
@@ -17,16 +18,33 @@ QString QRGenerator::encryptPassword(const QString& password)
     if (password.isEmpty()) {
         return QString();
     }
-    
-    // Proste szyfrowanie XOR (w prawdziwej aplikacji użyj AES)
-    QByteArray data = password.toUtf8();
-    QByteArray key = m_encryptionKey.toUtf8();
-    
-    for (int i = 0; i < data.size(); ++i) {
-        data[i] = data[i] ^ key[i % key.size()];
+
+    // Ulepszone szyfrowanie z losowym soltem i wieloma rundami hashowania
+    // Generuj losowy salt (16 bajtów)
+    QByteArray salt;
+    salt.resize(16);
+    for (int i = 0; i < 16; ++i) {
+        salt[i] = static_cast<char>(QRandomGenerator::global()->bounded(256));
     }
-    
-    return data.toBase64();
+
+    // Wygeneruj klucz szyfrujący z master key i salta (PBKDF2-podobne)
+    QByteArray derivedKey = m_encryptionKey.toUtf8();
+    for (int round = 0; round < 1000; ++round) {
+        QCryptographicHash hash(QCryptographicHash::Sha256);
+        hash.addData(derivedKey);
+        hash.addData(salt);
+        derivedKey = hash.result();
+    }
+
+    // Szyfruj dane używając XOR z wyprowadzonym kluczem
+    QByteArray data = password.toUtf8();
+    for (int i = 0; i < data.size(); ++i) {
+        data[i] = data[i] ^ derivedKey[i % derivedKey.size()];
+    }
+
+    // Zwróć salt + zaszyfrowane dane jako base64
+    QByteArray result = salt + data;
+    return result.toBase64();
 }
 
 QString QRGenerator::decryptPassword(const QString& encryptedPassword)
@@ -34,17 +52,43 @@ QString QRGenerator::decryptPassword(const QString& encryptedPassword)
     if (encryptedPassword.isEmpty()) {
         return QString();
     }
-    
+
     try {
-        QByteArray data = QByteArray::fromBase64(encryptedPassword.toUtf8());
-        QByteArray key = m_encryptionKey.toUtf8();
-        
-        for (int i = 0; i < data.size(); ++i) {
-            data[i] = data[i] ^ key[i % key.size()];
+        // Dekoduj z base64
+        QByteArray combined = QByteArray::fromBase64(encryptedPassword.toUtf8());
+
+        // Sprawdź minimalną długość (salt 16 bajtów + dane)
+        if (combined.size() < 16) {
+            qWarning() << "Zaszyfrowane hasło jest za krótkie";
+            return QString();
         }
-        
-        return QString::fromUtf8(data);
+
+        // Wydziel salt i zaszyfrowane dane
+        QByteArray salt = combined.left(16);
+        QByteArray encryptedData = combined.mid(16);
+
+        // Wygeneruj ten sam klucz deszyfrujący używając master key i salta
+        QByteArray derivedKey = m_encryptionKey.toUtf8();
+        for (int round = 0; round < 1000; ++round) {
+            QCryptographicHash hash(QCryptographicHash::Sha256);
+            hash.addData(derivedKey);
+            hash.addData(salt);
+            derivedKey = hash.result();
+        }
+
+        // Odszyfruj dane
+        QByteArray decryptedData = encryptedData;
+        for (int i = 0; i < decryptedData.size(); ++i) {
+            decryptedData[i] = decryptedData[i] ^ derivedKey[i % derivedKey.size()];
+        }
+
+        return QString::fromUtf8(decryptedData);
+
+    } catch (const std::exception& e) {
+        qWarning() << "Błąd deszyfrowania:" << e.what();
+        return QString();
     } catch (...) {
+        qWarning() << "Nieznany błąd deszyfrowania";
         return QString();
     }
 }
