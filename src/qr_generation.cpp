@@ -10,8 +10,19 @@ void QRGenerator::generateUrlQR()
         if (!url.startsWith("http://") && !url.startsWith("https://")) {
             url = "https://" + url;
         }
+
+        // Waliduj URL przed generowaniem
+        if (!isValidUrl(url)) {
+            m_urlEdit->setStyleSheet("QLineEdit { border: 2px solid red; }");
+            showError("Niepoprawny format URL");
+            clearQR();
+            return;
+        }
+
+        m_urlEdit->setStyleSheet(""); // Resetuj styl jeśli poprawny
         generateQRCode(url);
     } else {
+        m_urlEdit->setStyleSheet("");
         clearQR();
     }
 }
@@ -49,27 +60,30 @@ void QRGenerator::generateWiFiQR()
 void QRGenerator::generateQRCode(const QString& data)
 {
     try {
-        // Utworzenie kodu QR przy użyciu libqrencode
-        QRcode* qrCode = QRcode_encodeString(data.toUtf8().constData(), 
-                                           0, // wersja (0 = auto)
-                                           QR_ECLEVEL_M, // poziom korekcji błędów
-                                           QR_MODE_8, // tryb kodowania
-                                           1); // case sensitive
-        
+        // Utworzenie kodu QR przy użyciu libqrencode z automatycznym zarządzaniem pamięcią
+        auto qrCode = std::unique_ptr<QRcode, decltype(&QRcode_free)>(
+            QRcode_encodeString(data.toUtf8().constData(),
+                              0, // wersja (0 = auto)
+                              QR_ECLEVEL_M, // poziom korekcji błędów
+                              QR_MODE_8, // tryb kodowania
+                              1), // case sensitive
+            QRcode_free
+        );
+
         if (!qrCode) {
             showError("Nie można wygenerować kodu QR");
             return;
         }
-        
+
         // Konwersja do QPixmap
         int qrSize = qrCode->width;
         int scale = 8; // skalowanie pikseli
         int border = 4; // ramka
         int imageSize = (qrSize + 2 * border) * scale;
-        
+
         QImage qrImage(imageSize, imageSize, QImage::Format_RGB32);
         qrImage.fill(Qt::white);
-        
+
         // Rysowanie kodu QR
         for (int y = 0; y < qrSize; y++) {
             for (int x = 0; x < qrSize; x++) {
@@ -87,20 +101,19 @@ void QRGenerator::generateQRCode(const QString& data)
                 }
             }
         }
-        
-        // Zwolnienie pamięci
-        QRcode_free(qrCode);
-        
+
+        // Pamięć jest automatycznie zwalniana przez unique_ptr
+
         // Konwersja do pixmap i wyświetlenie
         m_currentQR = QPixmap::fromImage(qrImage);
-        
+
         // Skalowanie do rozmiaru labela z zachowaniem proporcji
-        QPixmap scaledQR = m_currentQR.scaled(m_qrLabel->size(), 
-                                            Qt::KeepAspectRatio, 
+        QPixmap scaledQR = m_currentQR.scaled(m_qrLabel->size(),
+                                            Qt::KeepAspectRatio,
                                             Qt::SmoothTransformation);
-        
+
         m_qrLabel->setPixmap(scaledQR);
-        
+
     } catch (const std::exception& e) {
         showError(QString("Błąd podczas generowania QR: %1").arg(e.what()));
     }
@@ -114,41 +127,65 @@ QString QRGenerator::generateVCard() const
     QString email = m_emailEdit->text().trimmed();
     QString company = m_companyEdit->text().trimmed();
     QString website = m_websiteEdit->text().trimmed();
-    
+
     // Sprawdź czy są jakieś dane
-    if (firstName.isEmpty() && lastName.isEmpty() && phone.isEmpty() && 
+    if (firstName.isEmpty() && lastName.isEmpty() && phone.isEmpty() &&
         email.isEmpty() && company.isEmpty() && website.isEmpty()) {
         return QString();
     }
-    
+
+    // Waliduj email
+    if (!email.isEmpty() && !isValidEmail(email)) {
+        m_emailEdit->setStyleSheet("QLineEdit { border: 2px solid red; }");
+        return QString();
+    } else {
+        m_emailEdit->setStyleSheet("");
+    }
+
+    // Waliduj telefon
+    if (!phone.isEmpty() && !isValidPhone(phone)) {
+        m_phoneEdit->setStyleSheet("QLineEdit { border: 2px solid red; }");
+        return QString();
+    } else {
+        m_phoneEdit->setStyleSheet("");
+    }
+
+    // Waliduj website
+    if (!website.isEmpty() && !isValidUrl(website)) {
+        m_websiteEdit->setStyleSheet("QLineEdit { border: 2px solid red; }");
+        return QString();
+    } else {
+        m_websiteEdit->setStyleSheet("");
+    }
+
     // Generuj vCard
     QString vcard = "BEGIN:VCARD\n";
     vcard += "VERSION:3.0\n";
-    
+
     if (!firstName.isEmpty() || !lastName.isEmpty()) {
         QString fullName = (firstName + " " + lastName).trimmed();
         vcard += "FN:" + fullName + "\n";
         vcard += "N:" + lastName + ";" + firstName + ";;;\n";
     }
-    
+
     if (!phone.isEmpty()) {
         vcard += "TEL:" + phone + "\n";
     }
-    
+
     if (!email.isEmpty()) {
         vcard += "EMAIL:" + email + "\n";
     }
-    
+
     if (!company.isEmpty()) {
         vcard += "ORG:" + company + "\n";
     }
-    
+
     if (!website.isEmpty()) {
         vcard += "URL:" + website + "\n";
     }
-    
+
     vcard += "END:VCARD";
-    
+
     return vcard;
 }
 

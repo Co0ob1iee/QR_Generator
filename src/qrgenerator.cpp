@@ -19,9 +19,9 @@ QRGenerator::QRGenerator(QWidget *parent) : QMainWindow(parent), m_tabWidget(nul
     
     // Ustawienie interfejsu użytkownika
     setupUI();
-    
-    // Połączenie timera kamery
-    connect(m_cameraTimer, &QTimer::timeout, this, &QRGenerator::readQRFromCamera);
+
+    // Połączenie timera kamery z metodą przetwarzania klatek
+    connect(m_cameraTimer, &QTimer::timeout, this, &QRGenerator::processCameraFrame);
 }
 
 QRGenerator::~QRGenerator()

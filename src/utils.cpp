@@ -85,28 +85,83 @@ void QRGenerator::showInfo(const QString& message)
     QMessageBox::information(this, "Informacja", message);
 }
 
+// Metody walidacji danych wejściowych
+
+bool QRGenerator::isValidUrl(const QString& url) const
+{
+    if (url.isEmpty()) {
+        return false;
+    }
+
+    // Wzorzec regex dla URL (uproszczony)
+    QRegularExpression urlRegex(
+        "^(https?:\\/\\/)?"                     // Protokół (opcjonalny)
+        "((([a-z\\d]([a-z\\d-]*[a-z\\d])*)\\.)+[a-z]{2,}|" // Domena
+        "((\\d{1,3}\\.){3}\\d{1,3}))"           // LUB adres IP
+        "(\\:\\d+)?(\\/[-a-z\\d%_.~+]*)*"       // Port i ścieżka
+        "(\\?[;&a-z\\d%_.~+=-]*)?"              // Query string
+        "(\\#[-a-z\\d_]*)?$",                   // Fragment
+        QRegularExpression::CaseInsensitiveOption
+    );
+
+    return urlRegex.match(url).hasMatch();
+}
+
+bool QRGenerator::isValidEmail(const QString& email) const
+{
+    if (email.isEmpty()) {
+        return true; // Pusty email jest opcjonalny
+    }
+
+    // Wzorzec regex dla email (RFC 5322 uproszczony)
+    QRegularExpression emailRegex(
+        "^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$"
+    );
+
+    return emailRegex.match(email).hasMatch();
+}
+
+bool QRGenerator::isValidPhone(const QString& phone) const
+{
+    if (phone.isEmpty()) {
+        return true; // Pusty telefon jest opcjonalny
+    }
+
+    // Wzorzec regex dla numeru telefonu (międzynarodowy format)
+    // Akceptuje: +48123456789, +48 123 456 789, (48) 123-456-789, etc.
+    QRegularExpression phoneRegex(
+        "^[+]?[(]?[0-9]{1,4}[)]?[-\\s\\.]?[(]?[0-9]{1,4}[)]?[-\\s\\.]?[0-9]{1,9}$"
+    );
+
+    return phoneRegex.match(phone).hasMatch();
+}
+
 // Metoda pomocnicza - createQRImage (opcjonalna - może być używana w przyszłości)
 QPixmap QRGenerator::createQRImage(const QString& data, int size)
 {
     // Ta metoda może być używana do tworzenia QR o określonym rozmiarze
     try {
-        QRcode* qrCode = QRcode_encodeString(data.toUtf8().constData(), 
-                                           0, QR_ECLEVEL_M, QR_MODE_8, 1);
-        
+        // Użycie smart pointera dla automatycznego zarządzania pamięcią
+        auto qrCode = std::unique_ptr<QRcode, decltype(&QRcode_free)>(
+            QRcode_encodeString(data.toUtf8().constData(),
+                              0, QR_ECLEVEL_M, QR_MODE_8, 1),
+            QRcode_free
+        );
+
         if (!qrCode) {
             return QPixmap();
         }
-        
+
         int qrSize = qrCode->width;
         int scale = size / qrSize;
         if (scale < 1) scale = 1;
-        
+
         int border = 4;
         int imageSize = (qrSize + 2 * border) * scale;
-        
+
         QImage qrImage(imageSize, imageSize, QImage::Format_RGB32);
         qrImage.fill(Qt::white);
-        
+
         for (int y = 0; y < qrSize; y++) {
             for (int x = 0; x < qrSize; x++) {
                 if (qrCode->data[y * qrSize + x] & 1) {
@@ -122,10 +177,10 @@ QPixmap QRGenerator::createQRImage(const QString& data, int size)
                 }
             }
         }
-        
-        QRcode_free(qrCode);
+
+        // Pamięć jest automatycznie zwalniana przez unique_ptr
         return QPixmap::fromImage(qrImage);
-        
+
     } catch (...) {
         return QPixmap();
     }

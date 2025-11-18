@@ -51,6 +51,9 @@
 #include <QtCore/QCryptographicHash>
 #include <QtCore/QTimer>
 #include <QtCore/QFileInfo>
+#include <QtCore/QSysInfo>
+#include <QtCore/QRandomGenerator>
+#include <QtCore/QRegularExpression>
 
 // Zewnętrzne biblioteki
 #include <qrencode.h>
@@ -60,6 +63,9 @@
 #include <memory>
 #include <map>
 #include <string>
+
+// Logging
+#include "logging.h"
 
 // Struktura przechowująca dane sieci WiFi
 struct WiFiNetwork {
@@ -119,6 +125,7 @@ private slots:
     void readQRFromFile();
     void readQRFromCamera();
     void readQRFromScreen();
+    void processCameraFrame(); // Pomocniczy slot do przetwarzania klatek z kamery
     
     // Sloty dla akcji z kodem QR
     void saveQRImage();
@@ -156,6 +163,11 @@ private:
     QString generateWiFiString() const;
     void showError(const QString& message);
     void showInfo(const QString& message);
+
+    // Metody walidacji
+    bool isValidUrl(const QString& url) const;
+    bool isValidEmail(const QString& email) const;
+    bool isValidPhone(const QString& phone) const;
 
 private:
     // Główne komponenty UI
