@@ -5,12 +5,16 @@
 void QRGenerator::initializeEncryption()
 {
     // Ulepszone generowanie klucza bazowane na unikalnych właściwościach systemu
+    qCInfo(qrgen_crypto) << "Inicjalizacja systemu szyfrowania";
+
     QString baseKey = QStandardPaths::writableLocation(QStandardPaths::HomeLocation);
     QCryptographicHash hash(QCryptographicHash::Sha256);
     hash.addData(baseKey.toUtf8());
     hash.addData("QRGenerator_Secret_Key_v2_2024");
     hash.addData(QSysInfo::machineUniqueId());
     m_encryptionKey = hash.result().toHex(); // Pełny hash SHA-256 (64 znaki hex)
+
+    qCDebug(qrgen_crypto) << "Klucz szyfrowania wygenerowany, długość:" << m_encryptionKey.length();
 }
 
 QString QRGenerator::encryptPassword(const QString& password)
@@ -95,29 +99,35 @@ QString QRGenerator::decryptPassword(const QString& encryptedPassword)
 
 void QRGenerator::loadWiFiNetworks()
 {
+    qCInfo(qrgen_wifi) << "Wczytywanie zapisanych sieci WiFi z" << m_wifiFile;
+
     QFile file(m_wifiFile);
     if (!file.open(QIODevice::ReadOnly)) {
+        qCWarning(qrgen_wifi) << "Nie można otworzyć pliku WiFi, prawdopodobnie pierwszy start";
         return; // Plik nie istnieje lub nie można otworzyć
     }
-    
+
     QByteArray data = file.readAll();
     file.close();
-    
+
     QJsonParseError error;
     QJsonDocument doc = QJsonDocument::fromJson(data, &error);
-    
+
     if (error.error != QJsonParseError::NoError) {
+        qCCritical(qrgen_wifi) << "Błąd parsowania JSON:" << error.errorString();
         showError("Błąd wczytywania zapisanych sieci WiFi: " + error.errorString());
         return;
     }
-    
+
     QJsonObject root = doc.object();
     m_wifiNetworks.clear();
-    
+
     for (auto it = root.begin(); it != root.end(); ++it) {
         WiFiNetwork network = WiFiNetwork::fromJson(it.value().toObject());
         m_wifiNetworks[it.key()] = network;
     }
+
+    qCInfo(qrgen_wifi) << "Wczytano" << m_wifiNetworks.size() << "sieci WiFi";
 }
 
 void QRGenerator::saveWiFiNetworks()

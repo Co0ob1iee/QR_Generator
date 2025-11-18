@@ -43,6 +43,7 @@ void QRGenerator::readQRFromCamera()
         // Sprawdź czy kamera jest już włączona
         if (m_cameraTimer->isActive()) {
             // Zatrzymaj kamerę
+            qCInfo(qrgen_camera) << "Zatrzymywanie kamery";
             m_cameraTimer->stop();
             m_camera.release();
             m_readCameraButton->setText("Użyj kamery");
@@ -50,12 +51,18 @@ void QRGenerator::readQRFromCamera()
         }
 
         // Włącz kamerę
+        qCInfo(qrgen_camera) << "Próba otwarcia kamery (device 0)";
         m_camera.open(0); // Domyślna kamera
 
         if (!m_camera.isOpened()) {
+            qCWarning(qrgen_camera) << "Nie można otworzyć kamery device 0";
             showError("Nie można otworzyć kamery");
             return;
         }
+
+        qCInfo(qrgen_camera) << "Kamera otwarta pomyślnie, rozdzielczość:"
+                             << m_camera.get(cv::CAP_PROP_FRAME_WIDTH) << "x"
+                             << m_camera.get(cv::CAP_PROP_FRAME_HEIGHT);
 
         m_readCameraButton->setText("Zatrzymaj kamerę");
 
@@ -64,8 +71,10 @@ void QRGenerator::readQRFromCamera()
         m_cameraTimer->start(100); // Co 100ms
 
     } catch (const std::exception& e) {
+        qCCritical(qrgen_camera) << "Wyjątek std::exception:" << e.what();
         showError(QString("Błąd kamery: %1").arg(e.what()));
     } catch (const cv::Exception& e) {
+        qCCritical(qrgen_camera) << "Wyjątek cv::Exception:" << e.what();
         showError(QString("Błąd OpenCV: %1").arg(e.what()));
     }
 }

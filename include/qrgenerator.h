@@ -64,6 +64,9 @@
 #include <map>
 #include <string>
 
+// Logging
+#include "logging.h"
+
 // Struktura przechowująca dane sieci WiFi
 struct WiFiNetwork {
     QString ssid;
