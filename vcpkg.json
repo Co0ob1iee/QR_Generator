@@ -1,0 +1,32 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "qrgenerator",
+  "version-string": "1.0.0",
+  "description": "QR Code Generator - Qt/C++ Application for generating and reading QR codes",
+  "homepage": "https://github.com/Co0ob1iee/QR_Generator",
+  "dependencies": [
+    {
+      "name": "qtbase",
+      "version>=": "6.0.0",
+      "features": ["widgets", "gui"]
+    },
+    {
+      "name": "qt6-tools",
+      "version>=": "6.0.0",
+      "features": ["linguist"]
+    },
+    "libqrencode",
+    {
+      "name": "opencv4",
+      "default-features": false,
+      "features": ["core", "imgproc", "imgcodecs", "objdetect", "videoio"]
+    }
+  ],
+  "builtin-baseline": "2024.01.12",
+  "overrides": [
+    {
+      "name": "qt",
+      "version": "6.6.1"
+    }
+  ]
+}

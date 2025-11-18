@@ -24,14 +24,21 @@ Zaawansowana aplikacja do generowania i odczytywania kodów QR napisana w C++ z 
 
 ## Wymagania systemowe
 
+### Wspierane platformy:
+- 🐧 **Linux** (Ubuntu, Debian, Arch, Fedora, CentOS)
+- 🪟 **Windows 10/11** (Visual Studio 2019) - [Zobacz instrukcje dla Windows](README_WINDOWS.md)
+- 🍎 **macOS** (wkrótce)
+
 ### Biblioteki wymagane:
-- **Qt6** (Core, Widgets, Gui)
+- **Qt6** (Core, Widgets, Gui, LinguistTools)
 - **libqrencode** - do generowania kodów QR
 - **OpenCV** - do odczytywania kodów QR z obrazów i kamery
-- **cmake** - system budowania
-- **g++** lub inny kompilator C++17
+- **cmake** 3.16+ - system budowania
+- **g++** / **MSVC** / **clang** - kompilator C++17
 
 ## Instalacja
+
+> **Dla Windows:** Zobacz szczegółowe instrukcje w [README_WINDOWS.md](README_WINDOWS.md)
 
 ### Ubuntu/Debian:
 
